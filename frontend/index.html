@@ -40,11 +40,26 @@ href="style.css">
 
 </span>
 
+<div class="d-flex align-items-center gap-2">
+
 <span class="badge bg-success">
 
 System Online
 
 </span>
+
+<button
+    id="toggleHistoryBtn"
+    class="btn btn-outline-light btn-sm"
+    type="button"
+    title="Show detection history"
+    aria-expanded="false">
+
+    🕘
+
+</button>
+
+</div>
 
 </div>
 
@@ -195,7 +210,7 @@ System Online
         Detection History
 ==================================== -->
 
-<div class="row mt-4">
+<div id="historySection" class="row mt-4 d-none">
 
     <div class="col-12">
 
@@ -208,6 +223,8 @@ System Online
                 </h4>
 
                 <button
+                    id="refreshButton"
+                    type="button"
                     class="btn btn-success btn-sm"
                     onclick="loadDetections()">
 

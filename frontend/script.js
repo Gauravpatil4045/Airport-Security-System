@@ -15,6 +15,9 @@ const weaponCount = document.getElementById("weaponCount");
 const safeCount = document.getElementById("safeCount");
 
 const tableBody = document.getElementById("tableBody");
+const refreshButton = document.getElementById("refreshButton");
+const toggleHistoryBtn = document.getElementById("toggleHistoryBtn");
+const historySection = document.getElementById("historySection");
 
 // ------------------------------------------
 // Image Preview
@@ -105,11 +108,26 @@ async function uploadImage() {
 
 async function loadDetections() {
 
+    if (refreshButton) {
+        refreshButton.disabled = true;
+        refreshButton.innerHTML = "⏳ Refreshing...";
+    }
+
+    statusBox.className = "alert alert-info";
+    statusBox.innerHTML = "🔄 Refreshing detection history...";
+
     try {
 
-        const response = await fetch(API_URL + "/detections");
+        const response = await fetch(API_URL + "/detections", {
+            headers: { Accept: "application/json" }
+        });
 
-        const detections = await response.json();
+        if (!response.ok) {
+            throw new Error(`Server returned ${response.status}`);
+        }
+
+        const payload = await response.json();
+        const detections = Array.isArray(payload) ? payload : (payload.items || []);
 
         tableBody.innerHTML = "";
 
@@ -117,36 +135,32 @@ async function loadDetections() {
         let weapon = 0;
         let safe = 0;
 
+        if (detections.length === 0) {
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="text-center">No detections yet...</td>
+                </tr>
+            `;
+        }
+
         detections.forEach(item => {
 
-            if (item.weapon_detected)
-                weapon++;
-            else
-                safe++;
+            const isWeapon = Boolean(item.weapon_detected);
+            if (isWeapon) weapon++; else safe++;
 
-            const badge = item.weapon_detected
-                ? "bg-danger"
-                : "bg-success";
+            const badge = isWeapon ? "bg-danger" : "bg-success";
+            const status = isWeapon ? "🚨 Weapon" : "✅ Safe";
 
-            const status = item.weapon_detected
-                ? "🚨 Weapon"
-                : "✅ Safe";
-
-            const confidence =
-                item.labels.length > 0
-                    ? item.labels[0].confidence
-                    : "-";
-
-            const labels =
-                item.labels
-                    .map(label => label.name)
-                    .join(", ");
+            const labelsList = Array.isArray(item.labels) ? item.labels : [];
+            const confidence = labelsList.length > 0 ? labelsList[0].confidence : "-";
+            const labels = labelsList.map(label => label.name).filter(Boolean).join(", ") || "No labels";
+            const timestamp = item.timestamp ? new Date(item.timestamp).toLocaleString() : "Unknown";
 
             const row = `
 
             <tr>
 
-                <td>${item.image_name}</td>
+                <td>${item.image_name || "Unknown image"}</td>
 
                 <td>
                     <span class="badge ${badge}">
@@ -158,7 +172,7 @@ async function loadDetections() {
 
                 <td>${labels}</td>
 
-                <td>${new Date(item.timestamp).toLocaleString()}</td>
+                <td>${timestamp}</td>
 
             </tr>
 
@@ -181,10 +195,22 @@ async function loadDetections() {
 
         console.error(error);
 
-        statusBox.className = "alert alert-danger";
-        statusBox.innerHTML =
-            "❌ Unable to load detections.";
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="5" class="text-center text-danger">Unable to load detections right now.</td>
+            </tr>
+        `;
 
+        statusBox.className = "alert alert-danger";
+        statusBox.innerHTML ="❌ Unable to load detections.";
+
+    }
+
+    finally {
+        if (refreshButton) {
+            refreshButton.disabled = false;
+            refreshButton.innerHTML = "🔄 Refresh";
+        }
     }
 
 }
@@ -192,12 +218,37 @@ async function loadDetections() {
 // Dashboard Initialization
 // ==========================================
 
+function toggleHistory() {
+
+    if (!historySection || !toggleHistoryBtn) return;
+
+    const isHidden = historySection.classList.toggle("d-none");
+
+    toggleHistoryBtn.setAttribute("aria-expanded", String(!isHidden));
+    toggleHistoryBtn.title = isHidden ? "Show detection history" : "Hide detection history";
+
+    if (!isHidden) {
+        loadDetections();
+    }
+
+}
+
 // Load existing detections when the page opens
 window.onload = function () {
 
     loadDetections();
 
 };
+
+if (toggleHistoryBtn) {
+    toggleHistoryBtn.addEventListener("click", toggleHistory);
+}
+
+if (refreshButton) {
+    refreshButton.addEventListener("click", function () {
+        loadDetections();
+    });
+}
 
 // Refresh detection history every 10 seconds
 setInterval(() => {
